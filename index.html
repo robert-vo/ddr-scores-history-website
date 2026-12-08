@@ -4,54 +4,84 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>DDR Scores History</title>
-    <style>
-      body {
-        font-family: system-ui, -apple-system, sans-serif;
-        max-width: 720px;
-        margin: 3rem auto;
-        padding: 0 1rem;
-        line-height: 1.5;
-      }
-      pre {
-        background: #f4f4f5;
-        padding: 1rem;
-        border-radius: 8px;
-        overflow-x: auto;
-      }
-    </style>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
   </head>
   <body>
-    <h1>DDR Scores History</h1>
-    <p id="status">Loading scores...</p>
-    <pre id="preview" hidden></pre>
+    <main class="page">
+      <header class="page-header">
+        <div>
+          <h1>DDR Scores History</h1>
+          <p id="meta-summary" class="subtitle">Loading score history...</p>
+        </div>
+        <div class="header-stats">
+          <div class="stat-pill">
+            <span class="stat-label">Singles Flare</span>
+            <span id="stat-flare-singles" class="stat-value">—</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Doubles Flare</span>
+            <span id="stat-flare-doubles" class="stat-value">—</span>
+          </div>
+        </div>
+      </header>
 
-    <script>
-      async function loadScores() {
-        const statusEl = document.getElementById("status");
-        const previewEl = document.getElementById("preview");
+      <div id="error-banner" class="error-banner" hidden></div>
 
-        try {
-          const res = await fetch("./scores.json");
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          const dates = Object.keys(data).sort();
-          const latestDate = dates[dates.length - 1];
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>Flare Skill</h2>
+            <p id="flare-summary" class="card-subtitle">Total Flare Skill over time</p>
+          </div>
+          <div class="segmented" role="group" aria-label="Flare mode filter">
+            <button type="button" class="seg-btn active" data-chart="flare" data-mode="singles">Singles</button>
+            <button type="button" class="seg-btn" data-chart="flare" data-mode="doubles">Doubles</button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="flare-chart"></canvas>
+        </div>
+      </section>
 
-          statusEl.textContent = `Loaded ${dates.length} day(s) of score history (latest: ${latestDate ?? "none"}).`;
-          if (latestDate) {
-            previewEl.hidden = false;
-            previewEl.textContent = JSON.stringify(
-              { [latestDate]: data[latestDate] },
-              null,
-              2
-            );
-          }
-        } catch (err) {
-          statusEl.textContent = `Failed to load scores.json: ${err.message}`;
-        }
-      }
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>Scores</h2>
+            <p id="scores-summary" class="card-subtitle">Level score history over time</p>
+          </div>
+          <div class="segmented" role="group" aria-label="Scores mode filter">
+            <button type="button" class="seg-btn active" data-chart="scores" data-mode="singles">Singles</button>
+            <button type="button" class="seg-btn" data-chart="scores" data-mode="doubles">Doubles</button>
+          </div>
+        </div>
 
-      loadScores();
-    </script>
+        <div class="toolbar">
+          <div id="level-filters" class="pill-group" role="group" aria-label="Level filter"></div>
+          <label class="metric-control">
+            <span>Metric</span>
+            <select id="metric-select">
+              <option value="meanScore" selected>Mean Score</option>
+              <option value="medianScore">Median Score</option>
+              <option value="mfcs">MFCs</option>
+              <option value="pfcs">PFCs</option>
+              <option value="aaas">AAAs</option>
+              <option value="aas">AAs</option>
+              <option value="clears">Clears</option>
+              <option value="fails">Fails</option>
+              <option value="noScores">No Scores</option>
+              <option value="playedPct">Played %</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="chart-wrap chart-wrap-tall">
+          <canvas id="scores-chart"></canvas>
+        </div>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
   </body>
 </html>

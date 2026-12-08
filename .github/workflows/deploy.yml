@@ -44,7 +44,7 @@ jobs:
 
       - name: Build static site
         run: |
-          cp index.html _site/index.html
+          cp index.html styles.css app.js _site/
           touch _site/.nojekyll
 
       - name: Upload GitHub Pages artifact
