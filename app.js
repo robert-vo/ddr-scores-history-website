@@ -199,8 +199,6 @@ function renderFlareChart() {
   const valid = points.filter((p) => p.y != null);
   const first = valid[0];
   const last = valid[valid.length - 1];
-  const minFlare = valid.length ? Math.min(...valid.map((p) => p.y)) : null;
-  const suggestedMin = minFlare != null ? Math.floor((minFlare - 100) / 500) * 500 : undefined;
   const summaryEl = document.getElementById("flare-summary");
 
   if (last) {
@@ -260,8 +258,7 @@ function renderFlareChart() {
           ticks: { color: "#93a1ba" },
         },
         y: {
-          suggestedMin,
-          suggestedMax: 93500,
+          grace: "10%",
           grid: { color: "rgba(147, 161, 186, 0.1)" },
           ticks: {
             color: "#93a1ba",
