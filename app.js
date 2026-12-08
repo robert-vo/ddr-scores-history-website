@@ -17,39 +17,30 @@ const formatInt = (v) => Math.round(v).toLocaleString();
 const formatPct = (v) => `${Number(v.toFixed(1))}%`;
 const formatPctDetail = (v) => `${v.toFixed(1)}%`;
 
-const PCT_NUMERATORS = {
-  playedPct: (_o, played) => played,
-  mfcPct: (o) => Math.max(0, o.mfcs ?? 0),
-  pfcPlusPct: (o) => Math.max(0, o.mfcs ?? 0) + Math.max(0, o.pfcs ?? 0),
-  aaaPlusPct: (o) =>
+const COUNT_EXTRACTORS = {
+  mfcs: (o) => Math.max(0, o.mfcs ?? 0),
+  pfcs: (o) => Math.max(0, o.mfcs ?? 0) + Math.max(0, o.pfcs ?? 0),
+  aaas: (o) =>
     Math.max(0, o.mfcs ?? 0) + Math.max(0, o.pfcs ?? 0) + Math.max(0, o.aaas ?? 0),
-  aaPlusPct: (o) =>
+  aas: (o) =>
     Math.max(0, o.mfcs ?? 0) +
     Math.max(0, o.pfcs ?? 0) +
     Math.max(0, o.aaas ?? 0) +
     Math.max(0, o.aas ?? 0),
-  clearPlusPct: (o) =>
+  clears: (o) =>
     Math.max(0, o.mfcs ?? 0) +
     Math.max(0, o.pfcs ?? 0) +
     Math.max(0, o.aaas ?? 0) +
     Math.max(0, o.aas ?? 0) +
     Math.max(0, o.clears ?? 0),
-  failPct: (o) => Math.max(0, o.fails ?? 0),
-  noScorePct: (o) => Math.max(0, o.noScores ?? 0),
+  fails: (o) => Math.max(0, o.fails ?? 0),
+  noScores: (o) => Math.max(0, o.noScores ?? 0),
 };
 
 const METRIC_META = {
   meanScore: { label: "Mean Score", format: formatInt },
   medianScore: { label: "Median Score", format: formatInt },
   stdDev: { label: "Std Dev", format: formatInt },
-  playedPct: { label: "Played %", format: formatPct, formatTooltip: formatPctDetail },
-  mfcPct: { label: "MFC %", format: formatPct, formatTooltip: formatPctDetail },
-  pfcPlusPct: { label: "PFC+ %", format: formatPct, formatTooltip: formatPctDetail },
-  aaaPlusPct: { label: "AAA+ %", format: formatPct, formatTooltip: formatPctDetail },
-  aaPlusPct: { label: "AA+ %", format: formatPct, formatTooltip: formatPctDetail },
-  clearPlusPct: { label: "Clear+ %", format: formatPct, formatTooltip: formatPctDetail },
-  failPct: { label: "Fail %", format: formatPct, formatTooltip: formatPctDetail },
-  noScorePct: { label: "No Score %", format: formatPct, formatTooltip: formatPctDetail },
   mfcs: { label: "MFCs", format: formatInt },
   pfcs: { label: "PFCs", format: formatInt },
   aaas: { label: "AAAs", format: formatInt },
@@ -57,6 +48,7 @@ const METRIC_META = {
   clears: { label: "Clears", format: formatInt },
   fails: { label: "Fails", format: formatInt },
   noScores: { label: "No Scores", format: formatInt },
+  playedPct: { label: "Played %", format: formatPct, formatTooltip: formatPctDetail },
 };
 
 const state = {
@@ -101,25 +93,32 @@ function parseSongsPlayed(levelObj) {
 
 function getMetricDetail(levelObj, metric) {
   if (!levelObj) return { value: null, context: null };
-  const pctFn = PCT_NUMERATORS[metric];
-  if (pctFn) {
-    const { played, total } = parseSongsPlayed(levelObj);
+  const { played, total } = parseSongsPlayed(levelObj);
+
+  if (metric === "playedPct") {
     if (total > 0) {
-      const num = pctFn(levelObj, played);
       return {
-        value: (num / total) * 100,
-        context: `${num}/${total}`,
+        value: (played / total) * 100,
+        context: `${played}/${total}`,
       };
     }
-    if (metric === "playedPct") {
-      const pct = (levelObj.songsPlayed || "").match(/\(([\d.]+)%\)/);
-      return {
-        value: pct ? Number(pct[1]) : null,
-        context: levelObj.songsPlayed ?? null,
-      };
-    }
-    return { value: null, context: null };
+    const pct = (levelObj.songsPlayed || "").match(/\(([\d.]+)%\)/);
+    return {
+      value: pct ? Number(pct[1]) : null,
+      context: levelObj.songsPlayed ?? null,
+    };
   }
+
+  const countFn = COUNT_EXTRACTORS[metric];
+  if (countFn) {
+    const count = countFn(levelObj);
+    const context =
+      total > 0
+        ? `${count}/${total} • ${((count / total) * 100).toFixed(1)}%`
+        : levelObj.songsPlayed ?? null;
+    return { value: count, context };
+  }
+
   const val = levelObj[metric];
   return {
     value: typeof val === "number" && !Number.isNaN(val) ? val : null,
@@ -296,7 +295,7 @@ function renderLevelFilters() {
 
 function renderScoresChart() {
   const mode = state.scoresMode;
-  const metric = state.metric;
+  const metric = METRIC_META[state.metric] ? state.metric : "meanScore";
   const metricMeta = METRIC_META[metric];
   const { numeric } = collectLevels(mode);
 
