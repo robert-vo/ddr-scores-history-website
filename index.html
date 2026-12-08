@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DDR Scores History</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        max-width: 720px;
+        margin: 3rem auto;
+        padding: 0 1rem;
+        line-height: 1.5;
+      }
+      pre {
+        background: #f4f4f5;
+        padding: 1rem;
+        border-radius: 8px;
+        overflow-x: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>DDR Scores History</h1>
+    <p id="status">Loading scores...</p>
+    <pre id="preview" hidden></pre>
+
+    <script>
+      async function loadScores() {
+        const statusEl = document.getElementById("status");
+        const previewEl = document.getElementById("preview");
+
+        try {
+          const res = await fetch("./scores.json");
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const dates = Object.keys(data).sort();
+          const latestDate = dates[dates.length - 1];
+
+          statusEl.textContent = `Loaded ${dates.length} day(s) of score history (latest: ${latestDate ?? "none"}).`;
+          if (latestDate) {
+            previewEl.hidden = false;
+            previewEl.textContent = JSON.stringify(
+              { [latestDate]: data[latestDate] },
+              null,
+              2
+            );
+          }
+        } catch (err) {
+          statusEl.textContent = `Failed to load scores.json: ${err.message}`;
+        }
+      }
+
+      loadScores();
+    </script>
+  </body>
+</html>
