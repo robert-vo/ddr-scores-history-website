@@ -13,17 +13,50 @@ const MODE_META = {
   doubles: { label: "Doubles", color: "#a78bfa", fill: "rgba(167, 139, 250, 0.14)" },
 };
 
+const formatInt = (v) => Math.round(v).toLocaleString();
+const formatPct = (v) => `${Number(v.toFixed(1))}%`;
+const formatPctDetail = (v) => `${v.toFixed(1)}%`;
+
+const PCT_NUMERATORS = {
+  playedPct: (_o, played) => played,
+  mfcPct: (o) => Math.max(0, o.mfcs ?? 0),
+  pfcPlusPct: (o) => Math.max(0, o.mfcs ?? 0) + Math.max(0, o.pfcs ?? 0),
+  aaaPlusPct: (o) =>
+    Math.max(0, o.mfcs ?? 0) + Math.max(0, o.pfcs ?? 0) + Math.max(0, o.aaas ?? 0),
+  aaPlusPct: (o) =>
+    Math.max(0, o.mfcs ?? 0) +
+    Math.max(0, o.pfcs ?? 0) +
+    Math.max(0, o.aaas ?? 0) +
+    Math.max(0, o.aas ?? 0),
+  clearPlusPct: (o) =>
+    Math.max(0, o.mfcs ?? 0) +
+    Math.max(0, o.pfcs ?? 0) +
+    Math.max(0, o.aaas ?? 0) +
+    Math.max(0, o.aas ?? 0) +
+    Math.max(0, o.clears ?? 0),
+  failPct: (o) => Math.max(0, o.fails ?? 0),
+  noScorePct: (o) => Math.max(0, o.noScores ?? 0),
+};
+
 const METRIC_META = {
-  meanScore: { label: "Mean Score", format: (v) => Math.round(v).toLocaleString() },
-  medianScore: { label: "Median Score", format: (v) => Math.round(v).toLocaleString() },
-  mfcs: { label: "MFCs", format: (v) => Math.round(v).toLocaleString() },
-  pfcs: { label: "PFCs", format: (v) => Math.round(v).toLocaleString() },
-  aaas: { label: "AAAs", format: (v) => Math.round(v).toLocaleString() },
-  aas: { label: "AAs", format: (v) => Math.round(v).toLocaleString() },
-  clears: { label: "Clears", format: (v) => Math.round(v).toLocaleString() },
-  fails: { label: "Fails", format: (v) => Math.round(v).toLocaleString() },
-  noScores: { label: "No Scores", format: (v) => Math.round(v).toLocaleString() },
-  playedPct: { label: "Played %", format: (v) => `${v.toFixed(1)}%` },
+  meanScore: { label: "Mean Score", format: formatInt },
+  medianScore: { label: "Median Score", format: formatInt },
+  stdDev: { label: "Std Dev", format: formatInt },
+  playedPct: { label: "Played %", format: formatPct, formatTooltip: formatPctDetail },
+  mfcPct: { label: "MFC %", format: formatPct, formatTooltip: formatPctDetail },
+  pfcPlusPct: { label: "PFC+ %", format: formatPct, formatTooltip: formatPctDetail },
+  aaaPlusPct: { label: "AAA+ %", format: formatPct, formatTooltip: formatPctDetail },
+  aaPlusPct: { label: "AA+ %", format: formatPct, formatTooltip: formatPctDetail },
+  clearPlusPct: { label: "Clear+ %", format: formatPct, formatTooltip: formatPctDetail },
+  failPct: { label: "Fail %", format: formatPct, formatTooltip: formatPctDetail },
+  noScorePct: { label: "No Score %", format: formatPct, formatTooltip: formatPctDetail },
+  mfcs: { label: "MFCs", format: formatInt },
+  pfcs: { label: "PFCs", format: formatInt },
+  aaas: { label: "AAAs", format: formatInt },
+  aas: { label: "AAs", format: formatInt },
+  clears: { label: "Clears", format: formatInt },
+  fails: { label: "Fails", format: formatInt },
+  noScores: { label: "No Scores", format: formatInt },
 };
 
 const state = {
@@ -49,19 +82,49 @@ function formatDelta(current, first) {
   return `${diff > 0 ? "+" : ""}${diff.toLocaleString()}`;
 }
 
-function getMetricValue(levelObj, metric) {
-  if (!levelObj) return null;
-  if (metric === "playedPct") {
-    const raw = levelObj.songsPlayed || "";
-    const ratio = raw.match(/(\d+)\s*\/\s*(\d+)/);
-    if (ratio && Number(ratio[2]) > 0) {
-      return (Number(ratio[1]) / Number(ratio[2])) * 100;
+function parseSongsPlayed(levelObj) {
+  const raw = levelObj?.songsPlayed || "";
+  const ratio = raw.match(/(\d+)\s*\/\s*(\d+)/);
+  if (ratio) {
+    return { played: Number(ratio[1]), total: Number(ratio[2]) };
+  }
+  const played =
+    Math.max(0, levelObj?.mfcs ?? 0) +
+    Math.max(0, levelObj?.pfcs ?? 0) +
+    Math.max(0, levelObj?.aaas ?? 0) +
+    Math.max(0, levelObj?.aas ?? 0) +
+    Math.max(0, levelObj?.clears ?? 0) +
+    Math.max(0, levelObj?.fails ?? 0);
+  const total = played + Math.max(0, levelObj?.noScores ?? 0);
+  return { played, total };
+}
+
+function getMetricDetail(levelObj, metric) {
+  if (!levelObj) return { value: null, context: null };
+  const pctFn = PCT_NUMERATORS[metric];
+  if (pctFn) {
+    const { played, total } = parseSongsPlayed(levelObj);
+    if (total > 0) {
+      const num = pctFn(levelObj, played);
+      return {
+        value: (num / total) * 100,
+        context: `${num}/${total}`,
+      };
     }
-    const pct = raw.match(/\(([\d.]+)%\)/);
-    return pct ? Number(pct[1]) : null;
+    if (metric === "playedPct") {
+      const pct = (levelObj.songsPlayed || "").match(/\(([\d.]+)%\)/);
+      return {
+        value: pct ? Number(pct[1]) : null,
+        context: levelObj.songsPlayed ?? null,
+      };
+    }
+    return { value: null, context: null };
   }
   const val = levelObj[metric];
-  return typeof val === "number" && !Number.isNaN(val) ? val : null;
+  return {
+    value: typeof val === "number" && !Number.isNaN(val) ? val : null,
+    context: levelObj.songsPlayed ?? null,
+  };
 }
 
 function collectLevels(mode) {
@@ -240,15 +303,18 @@ function renderScoresChart() {
   const selectedLevels =
     state.levelFilter === "all-levels" ? numeric : [state.levelFilter];
 
+  const formatTooltip = metricMeta.formatTooltip ?? metricMeta.format;
+
   const datasets = selectedLevels.map((lvl, idx) => {
     const color = LEVEL_COLORS[lvl] || `hsl(${(idx * 55) % 360} 75% 65%)`;
     const points = state.dates.map((date) => {
       const levelObj = state.data[date]?.[mode]?.[lvl];
+      const { value, context } = getMetricDetail(levelObj, metric);
       return {
         x: parseLocalDate(date),
-        y: getMetricValue(levelObj, metric),
+        y: value,
         date,
-        songsPlayed: levelObj?.songsPlayed ?? null,
+        context,
       };
     });
 
@@ -272,7 +338,7 @@ function renderScoresChart() {
     const valid = datasets[0].data.filter((p) => p.y != null);
     const last = valid[valid.length - 1];
     summaryEl.textContent = last
-      ? `${modeLabel} • ${lvlLabel} ${metricMeta.label} — Latest: ${metricMeta.format(last.y)}`
+      ? `${modeLabel} • ${lvlLabel} ${metricMeta.label} — Latest: ${formatTooltip(last.y)}`
       : `${modeLabel} • ${lvlLabel} ${metricMeta.label} — No data`;
   } else if (numeric.length) {
     summaryEl.textContent = `${modeLabel} • ${metricMeta.label} across levels ${numeric[0]}–${numeric[numeric.length - 1]}`;
@@ -303,8 +369,8 @@ function renderScoresChart() {
             label: (item) => {
               const val = item.parsed.y;
               if (val == null) return `${item.dataset.label}: —`;
-              const played = item.raw?.songsPlayed ? ` (${item.raw.songsPlayed})` : "";
-              return `${item.dataset.label}: ${metricMeta.format(val)}${played}`;
+              const ctxText = item.raw?.context ? ` (${item.raw.context})` : "";
+              return `${item.dataset.label}: ${formatTooltip(val)}${ctxText}`;
             },
           },
         },
