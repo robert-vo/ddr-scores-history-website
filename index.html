@@ -62,17 +62,30 @@
           <label class="metric-control">
             <span>Metric</span>
             <select id="metric-select">
-              <option value="meanScore" selected>Mean Score</option>
-              <option value="medianScore">Median Score</option>
-              <option value="stdDev">Std Dev</option>
-              <option value="mfcs">MFCs</option>
-              <option value="pfcs">PFCs</option>
-              <option value="aaas">AAAs</option>
-              <option value="aas">AAs</option>
-              <option value="clears">Clears</option>
-              <option value="fails">Fails</option>
-              <option value="noScores">No Scores</option>
-              <option value="playedPct">Played %</option>
+              <optgroup label="Scores">
+                <option value="meanScore" selected>Mean Score</option>
+                <option value="medianScore">Median Score</option>
+                <option value="stdDev">Std Dev</option>
+              </optgroup>
+              <optgroup label="Percentages (% of total songs — bar chart)">
+                <option value="playedPct">Played %</option>
+                <option value="mfcPct">MFC %</option>
+                <option value="pfcPlusPct">PFC+ % (PFC &amp; MFC)</option>
+                <option value="aaaPlusPct">AAA+ % (AAA &amp; up)</option>
+                <option value="aaPlusPct">AA+ % (AA &amp; up)</option>
+                <option value="clearPlusPct">Clear+ % (Clear &amp; up)</option>
+                <option value="failPct">Fail %</option>
+                <option value="noScorePct">No Score %</option>
+              </optgroup>
+              <optgroup label="Counts">
+                <option value="mfcs">MFCs</option>
+                <option value="pfcs">PFCs</option>
+                <option value="aaas">AAAs</option>
+                <option value="aas">AAs</option>
+                <option value="clears">Clears</option>
+                <option value="fails">Fails</option>
+                <option value="noScores">No Scores</option>
+              </optgroup>
             </select>
           </label>
         </div>

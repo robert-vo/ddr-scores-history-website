@@ -17,6 +17,27 @@ const formatInt = (v) => Math.round(v).toLocaleString();
 const formatPct = (v) => `${Number(v.toFixed(1))}%`;
 const formatPctDetail = (v) => `${v.toFixed(1)}%`;
 
+const PCT_NUMERATORS = {
+  playedPct: (_o, played) => played,
+  mfcPct: (o) => Math.max(0, o.mfcs ?? 0),
+  pfcPlusPct: (o) => Math.max(0, o.mfcs ?? 0) + Math.max(0, o.pfcs ?? 0),
+  aaaPlusPct: (o) =>
+    Math.max(0, o.mfcs ?? 0) + Math.max(0, o.pfcs ?? 0) + Math.max(0, o.aaas ?? 0),
+  aaPlusPct: (o) =>
+    Math.max(0, o.mfcs ?? 0) +
+    Math.max(0, o.pfcs ?? 0) +
+    Math.max(0, o.aaas ?? 0) +
+    Math.max(0, o.aas ?? 0),
+  clearPlusPct: (o) =>
+    Math.max(0, o.mfcs ?? 0) +
+    Math.max(0, o.pfcs ?? 0) +
+    Math.max(0, o.aaas ?? 0) +
+    Math.max(0, o.aas ?? 0) +
+    Math.max(0, o.clears ?? 0),
+  failPct: (o) => Math.max(0, o.fails ?? 0),
+  noScorePct: (o) => Math.max(0, o.noScores ?? 0),
+};
+
 const COUNT_EXTRACTORS = {
   mfcs: (o) => Math.max(0, o.mfcs ?? 0),
   pfcs: (o) => Math.max(0, o.mfcs ?? 0) + Math.max(0, o.pfcs ?? 0),
@@ -38,17 +59,24 @@ const COUNT_EXTRACTORS = {
 };
 
 const METRIC_META = {
-  meanScore: { label: "Mean Score", format: formatInt },
-  medianScore: { label: "Median Score", format: formatInt },
-  stdDev: { label: "Std Dev", format: formatInt },
-  mfcs: { label: "MFCs", format: formatInt },
-  pfcs: { label: "PFCs", format: formatInt },
-  aaas: { label: "AAAs", format: formatInt },
-  aas: { label: "AAs", format: formatInt },
-  clears: { label: "Clears", format: formatInt },
-  fails: { label: "Fails", format: formatInt },
-  noScores: { label: "No Scores", format: formatInt },
-  playedPct: { label: "Played %", format: formatPct, formatTooltip: formatPctDetail },
+  meanScore: { label: "Mean Score", chartType: "line", format: formatInt },
+  medianScore: { label: "Median Score", chartType: "line", format: formatInt },
+  stdDev: { label: "Std Dev", chartType: "line", format: formatInt },
+  playedPct: { label: "Played %", chartType: "bar", format: formatPct, formatTooltip: formatPctDetail },
+  mfcPct: { label: "MFC %", chartType: "bar", format: formatPct, formatTooltip: formatPctDetail },
+  pfcPlusPct: { label: "PFC+ %", chartType: "bar", format: formatPct, formatTooltip: formatPctDetail },
+  aaaPlusPct: { label: "AAA+ %", chartType: "bar", format: formatPct, formatTooltip: formatPctDetail },
+  aaPlusPct: { label: "AA+ %", chartType: "bar", format: formatPct, formatTooltip: formatPctDetail },
+  clearPlusPct: { label: "Clear+ %", chartType: "bar", format: formatPct, formatTooltip: formatPctDetail },
+  failPct: { label: "Fail %", chartType: "bar", format: formatPct, formatTooltip: formatPctDetail },
+  noScorePct: { label: "No Score %", chartType: "bar", format: formatPct, formatTooltip: formatPctDetail },
+  mfcs: { label: "MFCs", chartType: "line", format: formatInt },
+  pfcs: { label: "PFCs", chartType: "line", format: formatInt },
+  aaas: { label: "AAAs", chartType: "line", format: formatInt },
+  aas: { label: "AAs", chartType: "line", format: formatInt },
+  clears: { label: "Clears", chartType: "line", format: formatInt },
+  fails: { label: "Fails", chartType: "line", format: formatInt },
+  noScores: { label: "No Scores", chartType: "line", format: formatInt },
 };
 
 const state = {
@@ -95,18 +123,23 @@ function getMetricDetail(levelObj, metric) {
   if (!levelObj) return { value: null, context: null };
   const { played, total } = parseSongsPlayed(levelObj);
 
-  if (metric === "playedPct") {
+  const pctFn = PCT_NUMERATORS[metric];
+  if (pctFn) {
     if (total > 0) {
+      const num = pctFn(levelObj, played);
       return {
-        value: (played / total) * 100,
-        context: `${played}/${total}`,
+        value: (num / total) * 100,
+        context: `${num}/${total}`,
       };
     }
-    const pct = (levelObj.songsPlayed || "").match(/\(([\d.]+)%\)/);
-    return {
-      value: pct ? Number(pct[1]) : null,
-      context: levelObj.songsPlayed ?? null,
-    };
+    if (metric === "playedPct") {
+      const pct = (levelObj.songsPlayed || "").match(/\(([\d.]+)%\)/);
+      return {
+        value: pct ? Number(pct[1]) : null,
+        context: levelObj.songsPlayed ?? null,
+      };
+    }
+    return { value: null, context: null };
   }
 
   const countFn = COUNT_EXTRACTORS[metric];
@@ -199,6 +232,14 @@ function renderFlareChart() {
   const valid = points.filter((p) => p.y != null);
   const first = valid[0];
   const last = valid[valid.length - 1];
+  const minFlare = valid.length ? Math.min(...valid.map((p) => p.y)) : null;
+  const maxFlare = valid.length ? Math.max(...valid.map((p) => p.y)) : null;
+  const yMin =
+    minFlare != null ? Math.floor((minFlare - 100) / 500) * 500 : undefined;
+  const yMax =
+    maxFlare != null && yMin != null
+      ? Math.max(yMin + 1000, Math.ceil((maxFlare + 100) / 500) * 500)
+      : undefined;
   const summaryEl = document.getElementById("flare-summary");
 
   if (last) {
@@ -258,7 +299,8 @@ function renderFlareChart() {
           ticks: { color: "#93a1ba" },
         },
         y: {
-          grace: "10%",
+          suggestedMin: yMin,
+          suggestedMax: yMax,
           grid: { color: "rgba(147, 161, 186, 0.1)" },
           ticks: {
             color: "#93a1ba",
@@ -310,6 +352,7 @@ function renderScoresChart() {
   const selectedLevels =
     state.levelFilter === "all-levels" ? numeric : [state.levelFilter];
 
+  const isBar = metricMeta.chartType === "bar";
   const formatTooltip = metricMeta.formatTooltip ?? metricMeta.format;
 
   const datasets = selectedLevels.map((lvl, idx) => {
@@ -318,12 +361,24 @@ function renderScoresChart() {
       const levelObj = state.data[date]?.[mode]?.[lvl];
       const { value, context } = getMetricDetail(levelObj, metric);
       return {
-        x: parseLocalDate(date),
+        x: isBar ? date : parseLocalDate(date),
         y: value,
         date,
         context,
       };
     });
+
+    if (isBar) {
+      return {
+        label: lvl === "all" ? "Overall" : `Lv. ${lvl}`,
+        data: points,
+        backgroundColor: color,
+        borderWidth: 0,
+        borderRadius: selectedLevels.length === 1 ? 3 : 0,
+        categoryPercentage: 0.88,
+        barPercentage: 0.9,
+      };
+    }
 
     return {
       label: lvl === "all" ? "Overall" : `Lv. ${lvl}`,
@@ -359,8 +414,8 @@ function renderScoresChart() {
   }
 
   state.scoresChart = new Chart(ctx, {
-    type: "line",
-    data: { datasets },
+    type: isBar ? "bar" : "line",
+    data: isBar ? { labels: state.dates, datasets } : { datasets },
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -372,7 +427,7 @@ function renderScoresChart() {
         },
         tooltip: {
           callbacks: {
-            title: (items) => items[0]?.raw?.date ?? "",
+            title: (items) => items[0]?.raw?.date ?? items[0]?.label ?? "",
             label: (item) => {
               const val = item.parsed.y;
               if (val == null) return `${item.dataset.label}: —`;
@@ -383,13 +438,25 @@ function renderScoresChart() {
         },
       },
       scales: {
-        x: {
-          type: "time",
-          time: { unit: "month", tooltipFormat: "yyyy-MM-dd" },
-          grid: { color: "rgba(147, 161, 186, 0.1)" },
-          ticks: { color: "#93a1ba" },
-        },
+        x: isBar
+          ? {
+              type: "category",
+              grid: { color: "rgba(147, 161, 186, 0.1)" },
+              ticks: {
+                color: "#93a1ba",
+                autoSkip: true,
+                maxTicksLimit: 10,
+                maxRotation: 0,
+              },
+            }
+          : {
+              type: "time",
+              time: { unit: "month", tooltipFormat: "yyyy-MM-dd" },
+              grid: { color: "rgba(147, 161, 186, 0.1)" },
+              ticks: { color: "#93a1ba" },
+            },
         y: {
+          ...(isBar ? { min: 0, max: 100 } : {}),
           grid: { color: "rgba(147, 161, 186, 0.1)" },
           ticks: {
             color: "#93a1ba",
