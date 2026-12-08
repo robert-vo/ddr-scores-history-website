@@ -162,7 +162,7 @@ function updateHeaderStats() {
   for (const mode of ["singles", "doubles"]) {
     const values = state.dates
       .map((d) => state.data[d]?.flare?.[mode]?.totalFlareSkill)
-      .filter((v) => typeof v === "number" && !Number.isNaN(v));
+      .filter((v) => typeof v === "number" && !Number.isNaN(v) && v > 0);
     const firstVal = values[0] ?? null;
     const lastVal = values[values.length - 1] ?? null;
     const el = document.getElementById(`stat-flare-${mode}`);
@@ -187,15 +187,20 @@ function updateHeaderStats() {
 function renderFlareChart() {
   const mode = state.flareMode;
   const meta = MODE_META[mode];
-  const points = state.dates.map((date) => ({
-    x: parseLocalDate(date),
-    y: state.data[date]?.flare?.[mode]?.totalFlareSkill ?? null,
-    date,
-  }));
+  const points = state.dates.map((date) => {
+    const raw = state.data[date]?.flare?.[mode]?.totalFlareSkill;
+    return {
+      x: parseLocalDate(date),
+      y: typeof raw === "number" && !Number.isNaN(raw) && raw > 0 ? raw : null,
+      date,
+    };
+  });
 
   const valid = points.filter((p) => p.y != null);
   const first = valid[0];
   const last = valid[valid.length - 1];
+  const minFlare = valid.length ? Math.min(...valid.map((p) => p.y)) : null;
+  const suggestedMin = minFlare != null ? Math.floor((minFlare - 100) / 500) * 500 : undefined;
   const summaryEl = document.getElementById("flare-summary");
 
   if (last) {
@@ -226,6 +231,10 @@ function renderFlareChart() {
           pointHoverRadius: 5,
           tension: 0.15,
           spanGaps: true,
+          segment: {
+            borderDash: (ctx) =>
+              ctx.p1DataIndex - ctx.p0DataIndex > 1 ? [5, 5] : undefined,
+          },
         },
       ],
     },
@@ -239,7 +248,7 @@ function renderFlareChart() {
           callbacks: {
             title: (items) => items[0]?.raw?.date ?? "",
             label: (item) =>
-              `${meta.label} Flare: ${item.parsed.y != null ? item.parsed.y.toLocaleString() : "—"}`,
+              `${meta.label} Flare: ${item.raw?.y != null ? item.parsed.y.toLocaleString() : "No data"}`,
           },
         },
       },
@@ -251,6 +260,8 @@ function renderFlareChart() {
           ticks: { color: "#93a1ba" },
         },
         y: {
+          suggestedMin,
+          suggestedMax: 93500,
           grid: { color: "rgba(147, 161, 186, 0.1)" },
           ticks: {
             color: "#93a1ba",
