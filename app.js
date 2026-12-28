@@ -1,16 +1,16 @@
 const LEVEL_COLORS = {
-  "14": "#38bdf8",
-  "15": "#34d399",
-  "16": "#fbbf24",
-  "17": "#fb7185",
-  "18": "#a78bfa",
-  "19": "#f97316",
-  all: "#e2e8f0",
+  "14": "#00a8e8",
+  "15": "#00b368",
+  "16": "#f5a400",
+  "17": "#ff5a3c",
+  "18": "#7b2ff7",
+  "19": "#e6007e",
+  all: "#101736",
 };
 
 const MODE_META = {
-  singles: { label: "Singles", color: "#38bdf8", fill: "rgba(56, 189, 248, 0.14)" },
-  doubles: { label: "Doubles", color: "#a78bfa", fill: "rgba(167, 139, 250, 0.14)" },
+  singles: { label: "Singles", color: "#0090ff", fill: "rgba(0, 144, 255, 0.16)" },
+  doubles: { label: "Doubles", color: "#e6007e", fill: "rgba(230, 0, 126, 0.14)" },
 };
 
 const formatInt = (v) => Math.round(v).toLocaleString();
@@ -295,15 +295,15 @@ function renderFlareChart() {
         x: {
           type: "time",
           time: { unit: "month", tooltipFormat: "yyyy-MM-dd" },
-          grid: { color: "rgba(147, 161, 186, 0.1)" },
-          ticks: { color: "#93a1ba" },
+          grid: { color: "rgba(36, 86, 230, 0.10)" },
+          ticks: { color: "#5a6480" },
         },
         y: {
           suggestedMin: yMin,
           suggestedMax: yMax,
-          grid: { color: "rgba(147, 161, 186, 0.1)" },
+          grid: { color: "rgba(36, 86, 230, 0.10)" },
           ticks: {
-            color: "#93a1ba",
+            color: "#5a6480",
             callback: (value) => Number(value).toLocaleString(),
           },
         },
@@ -423,7 +423,7 @@ function renderScoresChart() {
       plugins: {
         legend: {
           display: datasets.length > 1,
-          labels: { color: "#cbd5e1", boxWidth: 12, usePointStyle: true },
+          labels: { color: "#101736", boxWidth: 12, usePointStyle: true },
         },
         tooltip: {
           callbacks: {
@@ -441,9 +441,9 @@ function renderScoresChart() {
         x: isBar
           ? {
               type: "category",
-              grid: { color: "rgba(147, 161, 186, 0.1)" },
+              grid: { color: "rgba(36, 86, 230, 0.10)" },
               ticks: {
-                color: "#93a1ba",
+                color: "#5a6480",
                 autoSkip: true,
                 maxTicksLimit: 10,
                 maxRotation: 0,
@@ -452,14 +452,14 @@ function renderScoresChart() {
           : {
               type: "time",
               time: { unit: "month", tooltipFormat: "yyyy-MM-dd" },
-              grid: { color: "rgba(147, 161, 186, 0.1)" },
-              ticks: { color: "#93a1ba" },
+              grid: { color: "rgba(36, 86, 230, 0.10)" },
+              ticks: { color: "#5a6480" },
             },
         y: {
           ...(isBar ? { min: 0, max: 100 } : {}),
-          grid: { color: "rgba(147, 161, 186, 0.1)" },
+          grid: { color: "rgba(36, 86, 230, 0.10)" },
           ticks: {
-            color: "#93a1ba",
+            color: "#5a6480",
             callback: (value) => metricMeta.format(Number(value)),
           },
         },
