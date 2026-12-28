@@ -13,6 +13,11 @@ const MODE_META = {
   doubles: { label: "Doubles", color: "#e6007e", fill: "rgba(230, 0, 126, 0.14)" },
 };
 
+const chartInk = () =>
+  document.documentElement.dataset.theme === "dark"
+    ? { tick: "#9aa7c7", grid: "rgba(0, 194, 255, 0.14)", legend: "#eef2ff" }
+    : { tick: "#5a6480", grid: "rgba(36, 86, 230, 0.10)", legend: "#101736" };
+
 const formatInt = (v) => Math.round(v).toLocaleString();
 const formatPct = (v) => `${Number(v.toFixed(1))}%`;
 const formatPctDetail = (v) => `${v.toFixed(1)}%`;
@@ -307,14 +312,14 @@ function renderFlareChart() {
         x: {
           type: "time",
           time: { unit: "month", tooltipFormat: "yyyy-MM-dd" },
-          grid: { color: "rgba(36, 86, 230, 0.10)" },
-          ticks: { color: "#5a6480" },
+          grid: { color: chartInk().grid },
+          ticks: { color: chartInk().tick },
         },
         y: {
           ...(state.flareZoomY ? { suggestedMin: yMin, suggestedMax: yMax } : { min: 0, max: 94000 }),
-          grid: { color: "rgba(36, 86, 230, 0.10)" },
+          grid: { color: chartInk().grid },
           ticks: {
-            color: "#5a6480",
+            color: chartInk().tick,
             callback: (value) => Number(value).toLocaleString(),
           },
         },
@@ -359,8 +364,8 @@ function yAxis(metric, metricMeta, datasets) {
   const values = datasets.flatMap((d) => d.data.map((p) => p.y)).filter((v) => v != null);
   const max = values.length ? Math.max(...values) : 0;
   const base = {
-    grid: { color: "rgba(36, 86, 230, 0.10)" },
-    ticks: { color: "#5a6480", callback: (value) => metricMeta.format(Number(value)) },
+    grid: { color: chartInk().grid },
+    ticks: { color: chartInk().tick, callback: (value) => metricMeta.format(Number(value)) },
   };
   if (metricMeta.chartType === "bar") {
     if (!state.zoomY) return { ...base, min: 0, max: 100 };
@@ -463,7 +468,7 @@ function renderScoresChart() {
       plugins: {
         legend: {
           display: datasets.length > 1,
-          labels: { color: "#101736", boxWidth: 12, usePointStyle: true },
+          labels: { color: chartInk().legend, boxWidth: 12, usePointStyle: true },
         },
         tooltip: {
           callbacks: {
@@ -481,9 +486,9 @@ function renderScoresChart() {
         x: isBar
           ? {
               type: "category",
-              grid: { color: "rgba(36, 86, 230, 0.10)" },
+              grid: { color: chartInk().grid },
               ticks: {
-                color: "#5a6480",
+                color: chartInk().tick,
                 autoSkip: true,
                 maxTicksLimit: 10,
                 maxRotation: 0,
@@ -492,8 +497,8 @@ function renderScoresChart() {
           : {
               type: "time",
               time: { unit: "month", tooltipFormat: "yyyy-MM-dd" },
-              grid: { color: "rgba(36, 86, 230, 0.10)" },
-              ticks: { color: "#5a6480" },
+              grid: { color: chartInk().grid },
+              ticks: { color: chartInk().tick },
             },
         y: yAxis(metric, metricMeta, datasets),
       },
@@ -502,6 +507,23 @@ function renderScoresChart() {
 }
 
 function wireControls() {
+  const themeBtn = document.getElementById("theme-btn");
+  const syncThemeBtn = () => {
+    const dark = document.documentElement.dataset.theme === "dark";
+    themeBtn.textContent = dark ? "Light" : "Dark";
+    themeBtn.setAttribute("aria-pressed", String(dark));
+  };
+  syncThemeBtn();
+  themeBtn.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("theme", next);
+    syncThemeBtn();
+    if (state.data) {
+      renderFlareChart();
+      renderScoresChart();
+    }
+  });
   document.querySelectorAll(".seg-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const { chart, mode } = btn.dataset;
