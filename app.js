@@ -86,6 +86,7 @@ const state = {
   scoresMode: "singles",
   levelFilter: "all-levels",
   metric: "meanScore",
+  zoomY: true,
   flareChart: null,
   scoresChart: null,
 };
@@ -313,13 +314,12 @@ function renderFlareChart() {
 }
 
 function renderLevelFilters() {
-  const { numeric, hasOverall } = collectLevels(state.scoresMode);
+  const { numeric } = collectLevels(state.scoresMode);
   const options = [
     ...(numeric.length
       ? [{ id: "all-levels", label: `All (${numeric[0]}–${numeric[numeric.length - 1]})` }]
       : []),
     ...numeric.map((lvl) => ({ id: lvl, label: `Lv. ${lvl}` })),
-    ...(hasOverall ? [{ id: "all", label: "Overall" }] : []),
   ];
 
   if (!options.some((o) => o.id === state.levelFilter)) {
@@ -343,6 +343,31 @@ function renderLevelFilters() {
   }
 }
 
+// Y-axis per metric kind: % bars zoom to the data (toggleable back to 0–100), counts are
+// whole numbers starting at 0 — never negative, never the same tick label twice.
+function yAxis(metric, metricMeta, datasets) {
+  const values = datasets.flatMap((d) => d.data.map((p) => p.y)).filter((v) => v != null);
+  const max = values.length ? Math.max(...values) : 0;
+  const base = {
+    grid: { color: "rgba(36, 86, 230, 0.10)" },
+    ticks: { color: "#5a6480", callback: (value) => metricMeta.format(Number(value)) },
+  };
+  if (metricMeta.chartType === "bar") {
+    if (!state.zoomY) return { ...base, min: 0, max: 100 };
+    const zoomed = Math.min(100, Math.max(2, Math.ceil(max * 1.2)));
+    return { ...base, min: 0, suggestedMax: zoomed };
+  }
+  if (COUNT_EXTRACTORS[metric]) {
+    return {
+      ...base,
+      min: 0,
+      suggestedMax: Math.max(2, Math.ceil(max * 1.1)),
+      ticks: { ...base.ticks, precision: 0, stepSize: Math.max(1, Math.ceil(max / 6)) },
+    };
+  }
+  return base;
+}
+
 function renderScoresChart() {
   const mode = state.scoresMode;
   const metric = METRIC_META[state.metric] ? state.metric : "meanScore";
@@ -353,6 +378,7 @@ function renderScoresChart() {
     state.levelFilter === "all-levels" ? numeric : [state.levelFilter];
 
   const isBar = metricMeta.chartType === "bar";
+  document.getElementById("zoom-y-btn").hidden = !isBar; // zoom only applies to % bars
   const formatTooltip = metricMeta.formatTooltip ?? metricMeta.format;
 
   const datasets = selectedLevels.map((lvl, idx) => {
@@ -455,14 +481,7 @@ function renderScoresChart() {
               grid: { color: "rgba(36, 86, 230, 0.10)" },
               ticks: { color: "#5a6480" },
             },
-        y: {
-          ...(isBar ? { min: 0, max: 100 } : {}),
-          grid: { color: "rgba(36, 86, 230, 0.10)" },
-          ticks: {
-            color: "#5a6480",
-            callback: (value) => metricMeta.format(Number(value)),
-          },
-        },
+        y: yAxis(metric, metricMeta, datasets),
       },
     },
   });
@@ -489,6 +508,14 @@ function wireControls() {
 
   document.getElementById("metric-select").addEventListener("change", (e) => {
     state.metric = e.target.value;
+    renderScoresChart();
+  });
+
+  const zoomBtn = document.getElementById("zoom-y-btn");
+  zoomBtn.addEventListener("click", () => {
+    state.zoomY = !state.zoomY;
+    zoomBtn.classList.toggle("active", state.zoomY);
+    zoomBtn.setAttribute("aria-pressed", String(state.zoomY));
     renderScoresChart();
   });
 }
