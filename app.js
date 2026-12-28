@@ -13,6 +13,11 @@ const MODE_META = {
   doubles: { label: "Doubles", color: "#e6007e", fill: "rgba(230, 0, 126, 0.14)" },
 };
 
+const chartInk = () =>
+  document.documentElement.dataset.theme === "dark"
+    ? { tick: "#9aa7c7", grid: "rgba(0, 194, 255, 0.14)", legend: "#eef2ff" }
+    : { tick: "#5a6480", grid: "rgba(36, 86, 230, 0.10)", legend: "#101736" };
+
 const formatInt = (v) => Math.round(v).toLocaleString();
 const formatPct = (v) => `${Number(v.toFixed(1))}%`;
 const formatPctDetail = (v) => `${v.toFixed(1)}%`;
@@ -236,12 +241,16 @@ function renderFlareChart() {
   const last = valid[valid.length - 1];
   const minFlare = valid.length ? Math.min(...valid.map((p) => p.y)) : null;
   const maxFlare = valid.length ? Math.max(...valid.map((p) => p.y)) : null;
-  const yMin =
-    minFlare != null ? Math.floor((minFlare - 100) / 500) * 500 : undefined;
-  const yMax =
-    maxFlare != null && yMin != null
-      ? Math.max(yMin + 1000, Math.ceil((maxFlare + 100) / 500) * 500)
-      : undefined;
+  // Flare maxes at 94,000. Zoomed: a window at least 10,000 tall around the data (not a
+  // 1,000-tall sliver); unzoomed: 0 to the 94,000 cap, not Chart.js's rounded 100,000.
+  const FLARE_MAX = 94000;
+  let yMin, yMax;
+  if (minFlare != null && maxFlare != null) {
+    const span = Math.max(10000, (maxFlare - minFlare) * 1.6);
+    yMin = Math.max(0, Math.floor((maxFlare - span * 0.75) / 500) * 500);
+    yMax = Math.min(FLARE_MAX, yMin + span);
+    yMin = Math.max(0, yMax - span);
+  }
   const summaryEl = document.getElementById("flare-summary");
 
   if (last) {
@@ -303,14 +312,14 @@ function renderFlareChart() {
         x: {
           type: "time",
           time: { unit: "month", tooltipFormat: "yyyy-MM-dd" },
-          grid: { color: "rgba(36, 86, 230, 0.10)" },
-          ticks: { color: "#5a6480" },
+          grid: { color: chartInk().grid },
+          ticks: { color: chartInk().tick },
         },
         y: {
-          ...(state.flareZoomY ? { suggestedMin: yMin, suggestedMax: yMax } : { min: 0 }),
-          grid: { color: "rgba(36, 86, 230, 0.10)" },
+          ...(state.flareZoomY ? { suggestedMin: yMin, suggestedMax: yMax } : { min: 0, max: 94000 }),
+          grid: { color: chartInk().grid },
           ticks: {
-            color: "#5a6480",
+            color: chartInk().tick,
             callback: (value) => Number(value).toLocaleString(),
           },
         },
@@ -355,8 +364,8 @@ function yAxis(metric, metricMeta, datasets) {
   const values = datasets.flatMap((d) => d.data.map((p) => p.y)).filter((v) => v != null);
   const max = values.length ? Math.max(...values) : 0;
   const base = {
-    grid: { color: "rgba(36, 86, 230, 0.10)" },
-    ticks: { color: "#5a6480", callback: (value) => metricMeta.format(Number(value)) },
+    grid: { color: chartInk().grid },
+    ticks: { color: chartInk().tick, callback: (value) => metricMeta.format(Number(value)) },
   };
   if (metricMeta.chartType === "bar") {
     if (!state.zoomY) return { ...base, min: 0, max: 100 };
@@ -364,11 +373,15 @@ function yAxis(metric, metricMeta, datasets) {
     return { ...base, min: 0, suggestedMax: zoomed };
   }
   if (COUNT_EXTRACTORS[metric]) {
+    const min = values.length ? Math.min(...values) : 0;
+    const pad = Math.max(1, Math.ceil((max - min) * 0.15));
+    const lo = state.zoomY ? Math.max(0, min - pad) : 0;
+    const hi = Math.max(lo + 2, max + pad);
     return {
       ...base,
-      min: 0,
-      suggestedMax: Math.max(2, Math.ceil(max * 1.1)),
-      ticks: { ...base.ticks, precision: 0, stepSize: Math.max(1, Math.ceil(max / 6)) },
+      suggestedMin: lo,
+      suggestedMax: hi,
+      ticks: { ...base.ticks, precision: 0, stepSize: Math.max(1, Math.ceil((hi - lo) / 6)) },
     };
   }
   return base;
@@ -384,7 +397,7 @@ function renderScoresChart() {
     state.levelFilter === "all-levels" ? numeric : [state.levelFilter];
 
   const isBar = metricMeta.chartType === "bar";
-  document.getElementById("zoom-y-btn").hidden = !isBar; // zoom only applies to % bars
+  document.getElementById("zoom-y-btn").hidden = !(isBar || COUNT_EXTRACTORS[metric]);
   const formatTooltip = metricMeta.formatTooltip ?? metricMeta.format;
 
   const datasets = selectedLevels.map((lvl, idx) => {
@@ -455,7 +468,7 @@ function renderScoresChart() {
       plugins: {
         legend: {
           display: datasets.length > 1,
-          labels: { color: "#101736", boxWidth: 12, usePointStyle: true },
+          labels: { color: chartInk().legend, boxWidth: 12, usePointStyle: true },
         },
         tooltip: {
           callbacks: {
@@ -473,9 +486,9 @@ function renderScoresChart() {
         x: isBar
           ? {
               type: "category",
-              grid: { color: "rgba(36, 86, 230, 0.10)" },
+              grid: { color: chartInk().grid },
               ticks: {
-                color: "#5a6480",
+                color: chartInk().tick,
                 autoSkip: true,
                 maxTicksLimit: 10,
                 maxRotation: 0,
@@ -484,8 +497,8 @@ function renderScoresChart() {
           : {
               type: "time",
               time: { unit: "month", tooltipFormat: "yyyy-MM-dd" },
-              grid: { color: "rgba(36, 86, 230, 0.10)" },
-              ticks: { color: "#5a6480" },
+              grid: { color: chartInk().grid },
+              ticks: { color: chartInk().tick },
             },
         y: yAxis(metric, metricMeta, datasets),
       },
@@ -494,6 +507,23 @@ function renderScoresChart() {
 }
 
 function wireControls() {
+  const themeBtn = document.getElementById("theme-btn");
+  const syncThemeBtn = () => {
+    const dark = document.documentElement.dataset.theme === "dark";
+    themeBtn.textContent = dark ? "Light" : "Dark";
+    themeBtn.setAttribute("aria-pressed", String(dark));
+  };
+  syncThemeBtn();
+  themeBtn.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("theme", next);
+    syncThemeBtn();
+    if (state.data) {
+      renderFlareChart();
+      renderScoresChart();
+    }
+  });
   document.querySelectorAll(".seg-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const { chart, mode } = btn.dataset;
