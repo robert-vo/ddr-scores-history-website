@@ -87,6 +87,7 @@ const state = {
   levelFilter: "all-levels",
   metric: "meanScore",
   zoomY: true,
+  flareZoomY: true,
   flareChart: null,
   scoresChart: null,
 };
@@ -287,8 +288,14 @@ function renderFlareChart() {
         tooltip: {
           callbacks: {
             title: (items) => items[0]?.raw?.date ?? "",
-            label: (item) =>
-              `${meta.label} Flare: ${item.raw?.y != null ? item.parsed.y.toLocaleString() : "No data"}`,
+            label: (item) => {
+              if (item.raw?.y == null) return `${meta.label} Flare: No data`;
+              const lines = [`${meta.label} Flare: ${item.parsed.y.toLocaleString()}`];
+              const prev = points.slice(0, item.dataIndex).reverse().find((p) => p.y != null);
+              const gain = prev ? item.raw.y - prev.y : 0;
+              if (gain > 0) lines.push(`+${gain.toLocaleString()} since ${prev.date}`);
+              return lines;
+            },
           },
         },
       },
@@ -300,8 +307,7 @@ function renderFlareChart() {
           ticks: { color: "#5a6480" },
         },
         y: {
-          suggestedMin: yMin,
-          suggestedMax: yMax,
+          ...(state.flareZoomY ? { suggestedMin: yMin, suggestedMax: yMax } : { min: 0 }),
           grid: { color: "rgba(36, 86, 230, 0.10)" },
           ticks: {
             color: "#5a6480",
@@ -509,6 +515,14 @@ function wireControls() {
   document.getElementById("metric-select").addEventListener("change", (e) => {
     state.metric = e.target.value;
     renderScoresChart();
+  });
+
+  const flareZoomBtn = document.getElementById("flare-zoom-y-btn");
+  flareZoomBtn.addEventListener("click", () => {
+    state.flareZoomY = !state.flareZoomY;
+    flareZoomBtn.classList.toggle("active", state.flareZoomY);
+    flareZoomBtn.setAttribute("aria-pressed", String(state.flareZoomY));
+    renderFlareChart();
   });
 
   const zoomBtn = document.getElementById("zoom-y-btn");
