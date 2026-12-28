@@ -236,12 +236,16 @@ function renderFlareChart() {
   const last = valid[valid.length - 1];
   const minFlare = valid.length ? Math.min(...valid.map((p) => p.y)) : null;
   const maxFlare = valid.length ? Math.max(...valid.map((p) => p.y)) : null;
-  const yMin =
-    minFlare != null ? Math.floor((minFlare - 100) / 500) * 500 : undefined;
-  const yMax =
-    maxFlare != null && yMin != null
-      ? Math.max(yMin + 1000, Math.ceil((maxFlare + 100) / 500) * 500)
-      : undefined;
+  // Flare maxes at 94,000. Zoomed: a window at least 10,000 tall around the data (not a
+  // 1,000-tall sliver); unzoomed: 0 to the 94,000 cap, not Chart.js's rounded 100,000.
+  const FLARE_MAX = 94000;
+  let yMin, yMax;
+  if (minFlare != null && maxFlare != null) {
+    const span = Math.max(10000, (maxFlare - minFlare) * 1.6);
+    yMin = Math.max(0, Math.floor((maxFlare - span * 0.75) / 500) * 500);
+    yMax = Math.min(FLARE_MAX, yMin + span);
+    yMin = Math.max(0, yMax - span);
+  }
   const summaryEl = document.getElementById("flare-summary");
 
   if (last) {
@@ -307,7 +311,7 @@ function renderFlareChart() {
           ticks: { color: "#5a6480" },
         },
         y: {
-          ...(state.flareZoomY ? { suggestedMin: yMin, suggestedMax: yMax } : { min: 0 }),
+          ...(state.flareZoomY ? { suggestedMin: yMin, suggestedMax: yMax } : { min: 0, max: 94000 }),
           grid: { color: "rgba(36, 86, 230, 0.10)" },
           ticks: {
             color: "#5a6480",
@@ -364,11 +368,15 @@ function yAxis(metric, metricMeta, datasets) {
     return { ...base, min: 0, suggestedMax: zoomed };
   }
   if (COUNT_EXTRACTORS[metric]) {
+    const min = values.length ? Math.min(...values) : 0;
+    const pad = Math.max(1, Math.ceil((max - min) * 0.15));
+    const lo = state.zoomY ? Math.max(0, min - pad) : 0;
+    const hi = Math.max(lo + 2, max + pad);
     return {
       ...base,
-      min: 0,
-      suggestedMax: Math.max(2, Math.ceil(max * 1.1)),
-      ticks: { ...base.ticks, precision: 0, stepSize: Math.max(1, Math.ceil(max / 6)) },
+      suggestedMin: lo,
+      suggestedMax: hi,
+      ticks: { ...base.ticks, precision: 0, stepSize: Math.max(1, Math.ceil((hi - lo) / 6)) },
     };
   }
   return base;
@@ -384,7 +392,7 @@ function renderScoresChart() {
     state.levelFilter === "all-levels" ? numeric : [state.levelFilter];
 
   const isBar = metricMeta.chartType === "bar";
-  document.getElementById("zoom-y-btn").hidden = !isBar; // zoom only applies to % bars
+  document.getElementById("zoom-y-btn").hidden = !(isBar || COUNT_EXTRACTORS[metric]);
   const formatTooltip = metricMeta.formatTooltip ?? metricMeta.format;
 
   const datasets = selectedLevels.map((lvl, idx) => {
