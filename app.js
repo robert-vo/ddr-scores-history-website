@@ -203,24 +203,10 @@ function updateHeaderStats() {
     const values = state.dates
       .map((d) => state.data[d]?.flare?.[mode]?.totalFlareSkill)
       .filter((v) => typeof v === "number" && !Number.isNaN(v) && v > 0);
-    const firstVal = values[0] ?? null;
     const lastVal = values[values.length - 1] ?? null;
-    const el = document.getElementById(`stat-flare-${mode}`);
-
-    el.textContent = "";
-    if (lastVal == null) {
-      el.textContent = "—";
-      continue;
-    }
-
-    el.append(document.createTextNode(lastVal.toLocaleString()));
-    const diff = firstVal != null ? lastVal - firstVal : 0;
-    if (diff !== 0) {
-      const span = document.createElement("span");
-      span.className = "delta-pos";
-      span.textContent = `(${formatDelta(lastVal, firstVal)})`;
-      el.append(span);
-    }
+    // Just the latest value here: the gain since the first day is in the Flare Skill card.
+    document.getElementById(`stat-flare-${mode}`).textContent =
+      lastVal == null ? "—" : lastVal.toLocaleString();
   }
 }
 
@@ -510,7 +496,10 @@ function wireControls() {
   const themeBtn = document.getElementById("theme-btn");
   const syncThemeBtn = () => {
     const dark = document.documentElement.dataset.theme === "dark";
-    themeBtn.textContent = dark ? "Light" : "Dark";
+    // A lightbulb: lit in light mode, dimmed in dark mode. Clicking flips it like a light switch.
+    const label = dark ? "Switch to light mode" : "Switch to dark mode";
+    themeBtn.setAttribute("aria-label", label);
+    themeBtn.title = label;
     themeBtn.setAttribute("aria-pressed", String(dark));
   };
   syncThemeBtn();

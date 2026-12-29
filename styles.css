@@ -99,7 +99,6 @@ h1 {
 }
 .stat-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #ffe45e; }
 .stat-value { font-family: "Orbitron", sans-serif; font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.delta-pos { color: #7dffcb; font-size: 0.8em; font-weight: 700; margin-left: 0.35rem; }
 
 .error-banner {
   background: #fff1f2;
@@ -256,14 +255,20 @@ h2::before { content: "▶ "; color: var(--magenta); font-style: normal; }
   background: rgba(16, 23, 54, 0.42);
   color: #fff;
   font: inherit;
-  font-size: 0.8rem;
-  font-weight: 800;
-  font-style: italic;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 0.42rem 1.1rem;
+  font-size: 1.15rem;
+  line-height: 1;
+  padding: 0.32rem 1.1rem;
   cursor: pointer;
   clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
   position: relative;
   z-index: 1;
 }
+
+.theme-btn .bulb {
+  display: inline-block;
+  transition: filter 0.2s, opacity 0.2s;
+}
+/* Light on: the bulb glows. Light off (dark mode): grey and dim. */
+:root:not([data-theme="dark"]) .theme-btn .bulb { filter: drop-shadow(0 0 6px #ffe45e); }
+[data-theme="dark"] .theme-btn .bulb { filter: grayscale(1); opacity: 0.55; }
+.theme-btn:hover .bulb { opacity: 1; }
