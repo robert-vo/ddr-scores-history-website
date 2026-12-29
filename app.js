@@ -344,6 +344,21 @@ function renderLevelFilters() {
   }
 }
 
+// Zoomed % axis: fit the bars' lowest and highest values with 15% room on each side, rounded
+// out to a step that gives about 5 ticks, kept within 0–100%. Lv. 14 at 96–100% played shows
+// about 95–100%, not 0–100%. Values with a big spread (all levels at once) still show the
+// full range, because that is the data.
+const PCT_STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 25];
+
+function zoomedPctRange(min, max) {
+  const span = Math.max(max - min, 1);
+  const pad = span * 0.15;
+  const step = PCT_STEPS.find((s) => (span + 2 * pad) / s <= 6) ?? 25;
+  const lo = Math.max(0, Math.floor((min - pad) / step) * step);
+  const hi = Math.min(100, Math.ceil((max + pad) / step) * step);
+  return { lo: Number(lo.toFixed(1)), hi: Number(hi.toFixed(1)), step };
+}
+
 // Y-axis per metric kind: % bars zoom to the data (toggleable back to 0–100), counts are
 // whole numbers starting at 0 — never negative, never the same tick label twice.
 function yAxis(metric, metricMeta, datasets) {
@@ -355,8 +370,9 @@ function yAxis(metric, metricMeta, datasets) {
   };
   if (metricMeta.chartType === "bar") {
     if (!state.zoomY) return { ...base, min: 0, max: 100 };
-    const zoomed = Math.min(100, Math.max(2, Math.ceil(max * 1.2)));
-    return { ...base, min: 0, suggestedMax: zoomed };
+    const min = values.length ? Math.min(...values) : 0;
+    const { lo, hi, step } = zoomedPctRange(min, max);
+    return { ...base, min: lo, max: hi, ticks: { ...base.ticks, stepSize: step } };
   }
   if (COUNT_EXTRACTORS[metric]) {
     const min = values.length ? Math.min(...values) : 0;
