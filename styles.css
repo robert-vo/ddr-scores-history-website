@@ -273,3 +273,24 @@ h2::before { content: "▶ "; color: var(--magenta); font-style: normal; }
 :root:not([data-theme="dark"]) .theme-btn .bulb { filter: drop-shadow(0 0 6px #ffe45e); }
 [data-theme="dark"] .theme-btn .bulb { filter: grayscale(1); opacity: 0.55; }
 .theme-btn:hover .bulb { opacity: 1; }
+
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; padding-inline: 0.7rem; }
+.icon-btn .icon { display: block; }
+
+/* Shown over the Scores chart when the metric is 0 on every tracked day. */
+.chart-note {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  max-width: 80%;
+  height: fit-content;
+  padding: 0.7rem 1.1rem;
+  text-align: center;
+  font-weight: 700;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(36, 86, 230, 0.25);
+  pointer-events: none;
+}
+[data-theme="dark"] .chart-note { color: #eef2ff; background: rgba(16, 23, 54, 0.92); border-color: rgba(0, 194, 255, 0.3); }

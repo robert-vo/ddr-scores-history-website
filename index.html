@@ -45,7 +45,7 @@
             <h2>Flare Skill</h2>
             <p id="flare-summary" class="card-subtitle">Total Flare Skill over time</p>
           </div>
-          <button type="button" id="flare-zoom-y-btn" class="pill-btn active" aria-pressed="true" title="Zoom the flare y-axis to the data instead of starting at 0">Zoom Y</button>
+          <button type="button" id="flare-zoom-y-btn" class="pill-btn icon-btn active" aria-pressed="true" aria-label="Zoom the y-axis" title="Zoom the flare y-axis to the data instead of starting at 0"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6"/></svg></button>
           <div class="segmented" role="group" aria-label="Flare mode filter">
             <button type="button" class="seg-btn active" data-chart="flare" data-mode="singles">Singles</button>
             <button type="button" class="seg-btn" data-chart="flare" data-mode="doubles">Doubles</button>
@@ -70,7 +70,7 @@
 
         <div class="toolbar">
           <div id="level-filters" class="pill-group" role="group" aria-label="Level filter"></div>
-          <button type="button" id="zoom-y-btn" class="pill-btn active" aria-pressed="true" title="Zoom the y-axis to the data instead of starting at 0">Zoom Y</button>
+          <button type="button" id="zoom-y-btn" class="pill-btn icon-btn active" aria-pressed="true" aria-label="Zoom the y-axis" title="Zoom the y-axis to the data instead of starting at 0"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6"/></svg></button>
           <label class="metric-control">
             <span>Metric</span>
             <select id="metric-select">
@@ -104,6 +104,7 @@
 
         <div class="chart-wrap chart-wrap-tall">
           <canvas id="scores-chart"></canvas>
+          <p id="scores-empty" class="chart-note" hidden></p>
         </div>
       </section>
     </main>

@@ -211,6 +211,7 @@ function updateHeaderStats() {
   }
 }
 
+// TODO: badges for the lower Flare Skill classes (needs their thresholds and icon URLs).
 // Flare Skill 90,000 and up is the WORLD class. The badge loads from e-amusement; if it ever
 // stops loading, it is removed rather than shown broken.
 const WORLD_FLARE = 90000;
@@ -389,13 +390,15 @@ function niceRange(min, max, { floor = 0, ceiling = Infinity, minSpan = 1, minSt
 
 // Y-axis per metric kind: % bars zoom to the data (toggleable back to 0–100), counts are
 // whole numbers starting at 0 — never negative, never the same tick label twice.
-function yAxis(metric, metricMeta, datasets) {
+function yAxis(metric, metricMeta, datasets, allZero) {
   const values = datasets.flatMap((d) => d.data.map((p) => p.y)).filter((v) => v != null);
   const max = values.length ? Math.max(...values) : 0;
   const base = {
     grid: { color: chartInk().grid },
     ticks: { color: chartInk().tick, callback: (value) => metricMeta.format(Number(value)) },
   };
+  // 0 on every day: nothing to zoom to, so a plain 0–10 axis under the note, zoomed or not.
+  if (allZero) return { ...base, min: 0, max: 10, ticks: { ...base.ticks, precision: 0, stepSize: 2 } };
   if (metricMeta.chartType === "bar") {
     if (!state.zoomY) return { ...base, min: 0, max: 100 };
     const min = values.length ? Math.min(...values) : 0;
@@ -462,6 +465,26 @@ function renderScoresChart() {
     };
   });
 
+  // % and count metrics that are 0 on every tracked day draw no bars at all, which looks like
+  // a broken chart. Say so on the chart, and in the legend for each such level.
+  const zeroable = isBar || Boolean(COUNT_EXTRACTORS[metric]);
+  const alwaysZero = (d) => {
+    const ys = d.data.map((p) => p.y).filter((v) => v != null);
+    return ys.length > 0 && ys.every((v) => v === 0);
+  };
+  const zeroText = isBar ? "0%" : "0";
+  const allZero = zeroable && datasets.length > 0 && datasets.every(alwaysZero);
+  if (zeroable && !allZero) {
+    for (const d of datasets) if (alwaysZero(d)) d.label += ` — ${zeroText} all days`;
+  }
+  const noteEl = document.getElementById("scores-empty");
+  noteEl.hidden = !allZero;
+  if (allZero) {
+    const days = new Set(datasets.flatMap((d) => d.data.filter((p) => p.y != null).map((p) => p.date))).size;
+    const who = selectedLevels.length === 1 ? `${datasets[0].label}: ` : "";
+    noteEl.textContent = `${who}${metricMeta.label} has been ${zeroText} on all ${days} tracked day${days === 1 ? "" : "s"}.`;
+  }
+
   const summaryEl = document.getElementById("scores-summary");
   const modeLabel = MODE_META[mode].label;
   if (selectedLevels.length === 1) {
@@ -524,7 +547,7 @@ function renderScoresChart() {
               grid: { color: chartInk().grid },
               ticks: { color: chartInk().tick },
             },
-        y: yAxis(metric, metricMeta, datasets),
+        y: yAxis(metric, metricMeta, datasets, allZero),
       },
     },
   });
