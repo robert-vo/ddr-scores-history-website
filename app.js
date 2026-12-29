@@ -241,15 +241,14 @@ function renderFlareChart() {
   const last = valid[valid.length - 1];
   const minFlare = valid.length ? Math.min(...valid.map((p) => p.y)) : null;
   const maxFlare = valid.length ? Math.max(...valid.map((p) => p.y)) : null;
-  // Flare maxes at 94,000. Zoomed: a window at least 10,000 tall around the data (not a
-  // 1,000-tall sliver); unzoomed: 0 to the 94,000 cap, not Chart.js's rounded 100,000.
+  // Flare maxes at 94,000 and gains are ~20 points at a time (~200/year), so zoomed is a
+  // 500-tall window ending just above the latest max (headroom to grow into), ticks every 50.
+  // Unzoomed: 0 to the 94,000 cap, not Chart.js's rounded 100,000.
   const FLARE_MAX = 94000;
   let yMin, yMax;
-  if (minFlare != null && maxFlare != null) {
-    const span = Math.max(10000, (maxFlare - minFlare) * 1.6);
-    yMin = Math.max(0, Math.floor((maxFlare - span * 0.75) / 500) * 500);
-    yMax = Math.min(FLARE_MAX, yMin + span);
-    yMin = Math.max(0, yMax - span);
+  if (maxFlare != null) {
+    yMax = Math.min(FLARE_MAX, Math.ceil((maxFlare + 100) / 50) * 50);
+    yMin = Math.max(0, yMax - 500);
   }
   const summaryEl = document.getElementById("flare-summary");
 
@@ -316,10 +315,11 @@ function renderFlareChart() {
           ticks: { color: chartInk().tick },
         },
         y: {
-          ...(state.flareZoomY ? { suggestedMin: yMin, suggestedMax: yMax } : { min: 0, max: 94000 }),
+          ...(state.flareZoomY ? { min: yMin, max: yMax } : { min: 0, max: 94000 }),
           grid: { color: chartInk().grid },
           ticks: {
             color: chartInk().tick,
+            ...(state.flareZoomY ? { stepSize: 50 } : {}),
             callback: (value) => Number(value).toLocaleString(),
           },
         },
