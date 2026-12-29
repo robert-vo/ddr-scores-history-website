@@ -344,19 +344,29 @@ function renderLevelFilters() {
   }
 }
 
-// Zoomed % axis: fit the bars' lowest and highest values with 15% room on each side, rounded
-// out to a step that gives about 5 ticks, kept within 0–100%. Lv. 14 at 96–100% played shows
-// about 95–100%, not 0–100%. Values with a big spread (all levels at once) still show the
-// full range, because that is the data.
-const PCT_STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 25];
+// Axis ranges use "nice" steps (1, 2, 5 times a power of ten, plus 25 for percentages), picked
+// to give about 5–6 ticks, with both ends rounded to that step: Lv. 14 PFCs read
+// 280 / 290 / 300 / 310, not 286 / 297 / 308. Zoomed, the range fits the lowest and highest
+// values with 15% room on each side, so Lv. 14 at 96–100% played shows 95–100%, not 0–100%.
+// A big spread (all levels at once) still shows the full range, because that is the data.
+function niceStep(span, { minStep = 0, maxTicks = 6, whole = false } = {}) {
+  for (let power = 10 ** Math.floor(Math.log10(Math.max(span, 1e-9)) - 1); ; power *= 10) {
+    for (const m of [1, 2, 2.5, 5]) {
+      const step = m * power;
+      if (step >= minStep && (!whole || Number.isInteger(step)) && span / step <= maxTicks) return step;
+    }
+  }
+}
 
-function zoomedPctRange(min, max) {
-  const span = Math.max(max - min, 1);
+function niceRange(min, max, { floor = 0, ceiling = Infinity, minSpan = 1, minStep = 0, zoom = true } = {}) {
+  const span = Math.max(max - min, minSpan);
   const pad = span * 0.15;
-  const step = PCT_STEPS.find((s) => (span + 2 * pad) / s <= 6) ?? 25;
-  const lo = Math.max(0, Math.floor((min - pad) / step) * step);
-  const hi = Math.min(100, Math.ceil((max + pad) / step) * step);
-  return { lo: Number(lo.toFixed(1)), hi: Number(hi.toFixed(1)), step };
+  const from = zoom ? min - pad : floor;
+  const step = niceStep(Math.max(max + pad, from + minSpan) - from, { minStep, whole: minStep >= 1 });
+  const lo = Math.max(floor, Math.floor(from / step) * step);
+  const hi = Math.min(ceiling, Math.ceil((max + pad) / step) * step);
+  const round = (v) => Number(v.toFixed(2));
+  return { lo: round(lo), hi: round(Math.max(hi, lo + step)), step };
 }
 
 // Y-axis per metric kind: % bars zoom to the data (toggleable back to 0–100), counts are
@@ -371,20 +381,14 @@ function yAxis(metric, metricMeta, datasets) {
   if (metricMeta.chartType === "bar") {
     if (!state.zoomY) return { ...base, min: 0, max: 100 };
     const min = values.length ? Math.min(...values) : 0;
-    const { lo, hi, step } = zoomedPctRange(min, max);
+    const { lo, hi, step } = niceRange(min, max, { ceiling: 100, minStep: 0.1 });
     return { ...base, min: lo, max: hi, ticks: { ...base.ticks, stepSize: step } };
   }
   if (COUNT_EXTRACTORS[metric]) {
     const min = values.length ? Math.min(...values) : 0;
-    const pad = Math.max(1, Math.ceil((max - min) * 0.15));
-    const lo = state.zoomY ? Math.max(0, min - pad) : 0;
-    const hi = Math.max(lo + 2, max + pad);
-    return {
-      ...base,
-      suggestedMin: lo,
-      suggestedMax: hi,
-      ticks: { ...base.ticks, precision: 0, stepSize: Math.max(1, Math.ceil((hi - lo) / 6)) },
-    };
+    // Whole-number steps only (1, 2, 5, 10, 20, 25, 50…), so no tick label repeats.
+    const { lo, hi, step } = niceRange(min, max, { minSpan: 2, minStep: 1, zoom: state.zoomY });
+    return { ...base, min: lo, max: hi, ticks: { ...base.ticks, precision: 0, stepSize: step } };
   }
   return base;
 }
