@@ -205,9 +205,27 @@ function updateHeaderStats() {
       .filter((v) => typeof v === "number" && !Number.isNaN(v) && v > 0);
     const lastVal = values[values.length - 1] ?? null;
     // Just the latest value here: the gain since the first day is in the Flare Skill card.
-    document.getElementById(`stat-flare-${mode}`).textContent =
-      lastVal == null ? "—" : lastVal.toLocaleString();
+    const el = document.getElementById(`stat-flare-${mode}`);
+    el.textContent = lastVal == null ? "—" : lastVal.toLocaleString();
+    if (lastVal != null && lastVal >= WORLD_FLARE) el.prepend(worldBadge());
   }
+}
+
+// Flare Skill 90,000 and up is the WORLD class. The badge loads from e-amusement; if it ever
+// stops loading, it is removed rather than shown broken.
+const WORLD_FLARE = 90000;
+const WORLD_BADGE_URL = "https://p.eagate.573.jp/game/ddr/ddrworld/images/playdata/flareskill/icon/icon_10.png";
+
+function worldBadge() {
+  const img = document.createElement("img");
+  img.src = WORLD_BADGE_URL;
+  img.alt = "WORLD";
+  img.title = "Flare Skill class: WORLD (90,000+)";
+  img.className = "flare-badge";
+  img.width = 48;
+  img.height = 40;
+  img.addEventListener("error", () => img.remove());
+  return img;
 }
 
 function renderFlareChart() {

@@ -98,7 +98,8 @@ h1 {
   clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
 }
 .stat-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #ffe45e; }
-.stat-value { font-family: "Orbitron", sans-serif; font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.stat-value { font-family: "Orbitron", sans-serif; font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 0.4rem; }
+.flare-badge { width: 48px; height: 40px; object-fit: contain; margin: -0.35rem 0; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45)); }
 
 .error-banner {
   background: #fff1f2;
