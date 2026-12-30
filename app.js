@@ -156,7 +156,7 @@ function getMetricDetail(levelObj, metric) {
       total > 0
         ? `${count}/${total} • ${((count / total) * 100).toFixed(1)}%`
         : levelObj.songsPlayed ?? null;
-    return { value: count, context };
+    return { value: count, context, total: total > 0 ? total : null };
   }
 
   const val = levelObj[metric];
@@ -385,7 +385,7 @@ function niceRange(min, max, { floor = 0, ceiling = Infinity, minSpan = 1, minSt
   const lo = Math.max(floor, Math.floor(from / step) * step);
   const hi = Math.min(ceiling, Math.ceil((max + pad) / step) * step);
   const round = (v) => Number(v.toFixed(2));
-  return { lo: round(lo), hi: round(Math.max(hi, lo + step)), step };
+  return { lo: round(lo), hi: round(Math.min(ceiling, Math.max(hi, lo + step))), step };
 }
 
 // Y-axis per metric kind: % bars zoom to the data (toggleable back to 0–100), counts are
@@ -407,8 +407,12 @@ function yAxis(metric, metricMeta, datasets, allZero) {
   }
   if (COUNT_EXTRACTORS[metric]) {
     const min = values.length ? Math.min(...values) : 0;
+    // A count can't pass the level's song total, so the axis stops there: SP 15 with 311
+    // songs tops out at 311, not 320. With several levels, the largest total is the cap.
+    const totals = datasets.flatMap((d) => d.data.map((p) => p.total)).filter((v) => v != null);
+    const ceiling = totals.length ? Math.max(max, ...totals) : Infinity;
     // Whole-number steps only (1, 2, 5, 10, 20, 25, 50…), so no tick label repeats.
-    const { lo, hi, step } = niceRange(min, max, { minSpan: 2, minStep: 1, zoom: state.zoomY });
+    const { lo, hi, step } = niceRange(min, max, { ceiling, minSpan: 2, minStep: 1, zoom: state.zoomY });
     return { ...base, min: lo, max: hi, ticks: { ...base.ticks, precision: 0, stepSize: step } };
   }
   return base;
@@ -431,12 +435,13 @@ function renderScoresChart() {
     const color = LEVEL_COLORS[lvl] || `hsl(${(idx * 55) % 360} 75% 65%)`;
     const points = state.dates.map((date) => {
       const levelObj = state.data[date]?.[mode]?.[lvl];
-      const { value, context } = getMetricDetail(levelObj, metric);
+      const { value, context, total } = getMetricDetail(levelObj, metric);
       return {
         x: isBar ? date : parseLocalDate(date),
         y: value,
         date,
         context,
+        total,
       };
     });
 
