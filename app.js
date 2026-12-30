@@ -381,11 +381,16 @@ function niceRange(min, max, { floor = 0, ceiling = Infinity, minSpan = 1, minSt
   const span = Math.max(max - min, minSpan);
   const pad = span * 0.15;
   const from = zoom ? min - pad : floor;
-  const step = niceStep(Math.max(max + pad, from + minSpan) - from, { minStep, whole: minStep >= 1 });
+  // Headroom never reaches past the ceiling (a level's song total, or 100%).
+  const top = Math.min(max + pad, Math.max(ceiling, max));
+  const step = niceStep(Math.max(top, from + minSpan) - from, { minStep, whole: minStep >= 1 });
   const lo = Math.max(floor, Math.floor(from / step) * step);
-  const hi = Math.min(ceiling, Math.ceil((max + pad) / step) * step);
+  let hi = Math.max(Math.ceil(top / step) * step, lo + step);
+  // Rounding up would pass the ceiling: stop at the last round tick under it instead
+  // (SP 15 with 311 songs ends at 310, not 311 or 320), unless the data itself is above that.
+  if (hi > ceiling) hi = Math.max(Math.floor(ceiling / step) * step, Math.ceil(max / step) * step, lo + step);
   const round = (v) => Number(v.toFixed(2));
-  return { lo: round(lo), hi: round(Math.min(ceiling, Math.max(hi, lo + step))), step };
+  return { lo: round(lo), hi: round(hi), step };
 }
 
 // Y-axis per metric kind: % bars zoom to the data (toggleable back to 0–100), counts are
@@ -407,8 +412,9 @@ function yAxis(metric, metricMeta, datasets, allZero) {
   }
   if (COUNT_EXTRACTORS[metric]) {
     const min = values.length ? Math.min(...values) : 0;
-    // A count can't pass the level's song total, so the axis stops there: SP 15 with 311
-    // songs tops out at 311, not 320. With several levels, the largest total is the cap.
+    // A count can't pass the level's song total, so the axis stops at the last round tick
+    // under it: SP 15 with 311 songs ends at 310, not 320. With several levels, the largest
+    // total is the cap.
     const totals = datasets.flatMap((d) => d.data.map((p) => p.total)).filter((v) => v != null);
     const ceiling = totals.length ? Math.max(max, ...totals) : Infinity;
     // Whole-number steps only (1, 2, 5, 10, 20, 25, 50…), so no tick label repeats.
