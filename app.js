@@ -377,18 +377,43 @@ function niceStep(span, { minStep = 0, maxTicks = 6, whole = false } = {}) {
   }
 }
 
+// Nice steps below `step`, largest first, down to `minStep`.
+function smallerSteps(step, minStep, whole) {
+  const out = [];
+  for (let power = 10 ** Math.floor(Math.log10(step)); power >= minStep / 10 && power > 1e-9; power /= 10) {
+    for (const m of [5, 2.5, 2, 1]) {
+      const s = Number((m * power).toPrecision(6));
+      if (s < step && s >= minStep && (!whole || Number.isInteger(s)) && !out.includes(s)) out.push(s);
+    }
+  }
+  return out;
+}
+
 function niceRange(min, max, { floor = 0, ceiling = Infinity, minSpan = 1, minStep = 0, zoom = true } = {}) {
   const span = Math.max(max - min, minSpan);
   const pad = span * 0.15;
   const from = zoom ? min - pad : floor;
   // Headroom never reaches past the ceiling (a level's song total, or 100%).
   const top = Math.min(max + pad, Math.max(ceiling, max));
-  const step = niceStep(Math.max(top, from + minSpan) - from, { minStep, whole: minStep >= 1 });
-  const lo = Math.max(floor, Math.floor(from / step) * step);
+  const whole = minStep >= 1;
+  let step = niceStep(Math.max(top, from + minSpan) - from, { minStep, whole });
+  let lo = Math.max(floor, Math.floor(from / step) * step);
   let hi = Math.max(Math.ceil(top / step) * step, lo + step);
-  // Rounding up would pass the ceiling: stop at the last round tick under it instead
-  // (SP 15 with 311 songs ends at 310, not 311 or 320), unless the data itself is above that.
-  if (hi > ceiling) hi = Math.max(Math.floor(ceiling / step) * step, Math.ceil(max / step) * step, lo + step);
+  if (hi > ceiling) {
+    // Rounding up would pass the ceiling. End on the last round tick under it, using a finer
+    // step if that gets closer: SP 15 PFCs at 251–298 of 311 songs read 240–310 in 10s, not
+    // 240–320 or 240–300 in 20s. Keep some headroom over the data if a step allows it.
+    const fits = (s, need) => {
+      const l = Math.max(floor, Math.floor(from / s) * s);
+      const h = Math.floor(ceiling / s) * s;
+      return h >= need && h > l && (h - l) / s <= 10 ? { s, l, h } : null;
+    };
+    const steps = [step, ...smallerSteps(step, minStep, whole)];
+    const pick =
+      steps.map((s) => fits(s, max + pad / 2)).find(Boolean) ??
+      steps.map((s) => fits(s, max)).find(Boolean);
+    if (pick) ({ s: step, l: lo, h: hi } = pick);
+  }
   const round = (v) => Number(v.toFixed(2));
   return { lo: round(lo), hi: round(hi), step };
 }
@@ -412,9 +437,9 @@ function yAxis(metric, metricMeta, datasets, allZero) {
   }
   if (COUNT_EXTRACTORS[metric]) {
     const min = values.length ? Math.min(...values) : 0;
-    // A count can't pass the level's song total, so the axis stops at the last round tick
-    // under it: SP 15 with 311 songs ends at 310, not 320. With several levels, the largest
-    // total is the cap.
+    // A count can't pass the level's song total, so the axis ends on a round tick at or under
+    // it: SP 15 with 311 songs ends at 310, not 320. With several levels, the largest total
+    // is the cap.
     const totals = datasets.flatMap((d) => d.data.map((p) => p.total)).filter((v) => v != null);
     const ceiling = totals.length ? Math.max(max, ...totals) : Infinity;
     // Whole-number steps only (1, 2, 5, 10, 20, 25, 50…), so no tick label repeats.
